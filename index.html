@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>강의 만족도 조사</title>
+
+<style>
+
+body{
+    margin:0;
+    font-family:"Malgun Gothic", sans-serif;
+    background:#eef1f5;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+}
+
+.wrapper{
+    display:flex;
+    gap:30px;
+    align-items:flex-start;
+}
+
+/* 만족도 조사 */
+
+.survey-container{
+    width:700px;
+    background:white;
+    padding:40px;
+    border-radius:25px;
+    box-shadow:0 8px 20px rgba(0,0,0,0.15);
+}
+
+h1{
+    text-align:center;
+    font-size:52px;
+    margin-bottom:50px;
+    color:#333;
+}
+
+.buttons{
+    display:flex;
+    justify-content:center;
+    gap:30px;
+    margin-bottom:50px;
+}
+
+button{
+    border:none;
+    padding:20px 50px;
+    border-radius:18px;
+    font-size:32px;
+    font-weight:bold;
+    cursor:pointer;
+    color:white;
+    transition:0.2s;
+}
+
+button:hover{
+    transform:scale(1.05);
+}
+
+.good{
+    background:#4CAF50;
+}
+
+.bad{
+    background:#f44336;
+}
+
+.label{
+    font-size:28px;
+    margin-bottom:10px;
+}
+
+.bar-container{
+    width:100%;
+    height:45px;
+    background:#ddd;
+    border-radius:25px;
+    overflow:hidden;
+    margin-bottom:35px;
+}
+
+.bar{
+    height:100%;
+    width:0%;
+    color:white;
+    font-size:24px;
+    font-weight:bold;
+    line-height:45px;
+    text-align:center;
+    transition:0.4s;
+}
+
+.good-bar{
+    background:#4CAF50;
+}
+
+.bad-bar{
+    background:#f44336;
+}
+
+/* 테트리스 */
+
+.game-container{
+    width:350px;
+    background:#1d1d22;
+    border-radius:25px;
+    padding:25px;
+    color:white;
+    text-align:center;
+    box-shadow:0 8px 20px rgba(0,0,0,0.2);
+}
+
+.game-title{
+    font-size:40px;
+    margin-bottom:20px;
+    font-weight:bold;
+}
+
+canvas{
+    background:black;
+    border:5px solid #666;
+}
+
+.guide{
+    margin-top:20px;
+    font-size:20px;
+    line-height:1.8;
+    color:#ddd;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="wrapper">
+
+    <!-- 만족도 조사 -->
+    <div class="survey-container">
+
+        <h1>강의 만족도 조사</h1>
+
+        <div class="buttons">
+            <button class="good" onclick="voteGood()">만족 👍</button>
+            <button class="bad" onclick="voteBad()">불만족 👎</button>
+        </div>
+
+        <div class="label">
+            만족: <span id="goodCount">0</span>명
+        </div>
+
+        <div class="bar-container">
+            <div id="goodBar" class="bar good-bar">0%</div>
+        </div>
+
+        <div class="label">
+            불만족: <span id="badCount">0</span>명
+        </div>
+
+        <div class="bar-container">
+            <div id="badBar" class="bar bad-bar">0%</div>
+        </div>
+
+    </div>
+
+    <!-- 테트리스 -->
+    <div class="game-container">
+
+        <div class="game-title">🎮 미니 테트리스</div>
+
+        <canvas id="tetris" width="240" height="400"></canvas>
+
+        <div class="guide">
+            ⬅ ➡ 이동<br>
+            ⬇ 빠르게 내려오기<br>
+            ⬆ 회전
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+
+/* ================= 만족도 조사 ================= */
+
+let good = 0;
+let bad = 0;
+
+function updateGraph(){
+
+    const total = good + bad;
+
+    const goodPercent =
+        total === 0 ? 0 :
+        Math.round((good / total) * 100);
+
+    const badPercent =
+        total === 0 ? 0 :
+        Math.round((bad / total) * 100);
+
+    document.getElementById("goodCount").innerText = good;
+    document.getElementById("badCount").innerText = bad;
+
+    document.getElementById("goodBar").style.width =
+        goodPercent + "%";
+
+    document.getElementById("goodBar").innerText =
+        goodPercent + "%";
+
+    document.getElementById("badBar").style.width =
+        badPercent + "%";
+
+    document.getElementById("badBar").innerText =
+        badPercent + "%";
+}
+
+function voteGood(){
+    good++;
+    updateGraph();
+}
+
+function voteBad(){
+    bad++;
+    updateGraph();
+}
+
+/* ================= 테트리스 ================= */
+
+const canvas = document.getElementById("tetris");
+const context = canvas.getContext("2d");
+
+/* 블록 크기 */
+const BLOCK_SIZE = 20;
+
+/* 게임 보드 크기 */
+const COLS = 12;
+const ROWS = 20;
+
+/* 보드 */
+let board = [];
+
+/* 현재 블록 */
+let piece = null;
+
+/* 색상 */
+const colors = [
+    null,
+    "#00BCD4",
+    "#FFEB3B",
+    "#9C27B0",
+    "#4CAF50",
+    "#FF5722",
+    "#3F51B5",
+    "#E91E63"
+];
+
+/* 블록 종류 */
+const pieces = [
+    [[1,1,1],[0,1,0]],
+    [[2,2],[2,2]],
+    [[0,3,3],[3,3,0]],
+    [[4,4,0],[0,4,4]],
+    [[5,5,5,5]],
+    [[6,0,0],[6,6,6]],
+    [[0,0,7],[7,7,7]]
+];
+
+/* 보드 생성 */
+function createBoard(){
+
+    board = [];
+
+    for(let y=0; y<ROWS; y++){
+
+        let row = [];
+
+        for(let x=0; x<COLS; x++){
+            row.push(0);
+        }
+
+        board.push(row);
+    }
+}
+
+/* 새 블록 생성 */
+function newPiece(){
+
+    const shape =
+        pieces[Math.floor(Math.random()*pieces.length)];
+
+    piece = {
+        x:4,
+        y:0,
+        shape:shape
+    };
+}
+
+/* 블록 그리기 */
+function drawBlock(x,y,color){
+
+    context.fillStyle = color;
+
+    context.fillRect(
+        x * BLOCK_SIZE,
+        y * BLOCK_SIZE,
+        BLOCK_SIZE,
+        BLOCK_SIZE
+    );
+
+    context.strokeStyle = "#111";
+
+    context.strokeRect(
+        x * BLOCK_SIZE,
+        y * BLOCK_SIZE,
+        BLOCK_SIZE,
+        BLOCK_SIZE
+    );
+}
+
+/* 전체 그리기 */
+function draw(){
+
+    context.clearRect(0,0,canvas.width,canvas.height);
+
+    /* 보드 */
+    for(let y=0; y<ROWS; y++){
+
+        for(let x=0; x<COLS; x++){
+
+            if(board[y][x] !== 0){
+
+                drawBlock(
+                    x,
+                    y,
+                    colors[board[y][x]]
+                );
+            }
+        }
+    }
+
+    /* 현재 블록 */
+    if(piece){
+
+        for(let y=0; y<piece.shape.length; y++){
+
+            for(let x=0; x<piece.shape[y].length; x++){
+
+                if(piece.shape[y][x]){
+
+                    drawBlock(
+                        piece.x + x,
+                        piece.y + y,
+                        colors[piece.shape[y][x]]
+                    );
+                }
+            }
+        }
+    }
+}
+
+/* 충돌 체크 */
+function collision(offsetX=0, offsetY=0){
+
+    for(let y=0; y<piece.shape.length; y++){
+
+        for(let x=0; x<piece.shape[y].length; x++){
+
+            if(piece.shape[y][x]){
+
+                let newX = piece.x + x + offsetX;
+                let newY = piece.y + y + offsetY;
+
+                if(
+                    newX < 0 ||
+                    newX >= COLS ||
+                    newY >= ROWS
+                ){
+                    return true;
+                }
+
+                if(
+                    newY >= 0 &&
+                    board[newY][newX]
+                ){
+                    return true;
+                }
+            }
+        }
+    }
+
+    return false;
+}
+
+/* 블록 고정 */
+function merge(){
+
+    for(let y=0; y<piece.shape.length; y++){
+
+        for(let x=0; x<piece.shape[y].length; x++){
+
+            if(piece.shape[y][x]){
+
+                board[piece.y + y][piece.x + x] =
+                    piece.shape[y][x];
+            }
+        }
+    }
+}
+
+/* 줄 삭제 */
+function clearLines(){
+
+    for(let y=ROWS-1; y>=0; y--){
+
+        let full = true;
+
+        for(let x=0; x<COLS; x++){
+
+            if(board[y][x] === 0){
+                full = false;
+                break;
+            }
+        }
+
+        if(full){
+
+            board.splice(y,1);
+
+            board.unshift(new Array(COLS).fill(0));
+
+            y++;
+        }
+    }
+}
+
+/* 회전 */
+function rotate(){
+
+    const newShape = [];
+
+    for(let x=0; x<piece.shape[0].length; x++){
+
+        let row = [];
+
+        for(let y=piece.shape.length-1; y>=0; y--){
+
+            row.push(piece.shape[y][x]);
+        }
+
+        newShape.push(row);
+    }
+
+    const oldShape = piece.shape;
+
+    piece.shape = newShape;
+
+    if(collision()){
+
+        piece.shape = oldShape;
+    }
+}
+
+/* 게임 업데이트 */
+function update(){
+
+    if(!collision(0,1)){
+
+        piece.y++;
+
+    }else{
+
+        merge();
+
+        clearLines();
+
+        newPiece();
+
+        if(collision()){
+
+            createBoard();
+        }
+    }
+
+    draw();
+}
+
+/* 키보드 */
+document.addEventListener("keydown", function(e){
+
+    if(e.key === "ArrowLeft"){
+
+        if(!collision(-1,0)){
+            piece.x--;
+        }
+
+    }else if(e.key === "ArrowRight"){
+
+        if(!collision(1,0)){
+            piece.x++;
+        }
+
+    }else if(e.key === "ArrowDown"){
+
+        if(!collision(0,1)){
+            piece.y++;
+        }
+
+    }else if(e.key === "ArrowUp"){
+
+        rotate();
+    }
+
+    draw();
+});
+
+/* 게임 시작 */
+createBoard();
+newPiece();
+draw();
+
+/* 자동 내려오기 */
+setInterval(update, 500);
+
+</script>
+
+</body>
+</html>
